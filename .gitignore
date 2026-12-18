@@ -1,0 +1,10 @@
+build/
+build-test/
+dist/
+tools/
+samples/actual/
+
+# 本地迁移与排查记录
+/MIGRATION.md
+/OPEN-ISSUES.md
+/scripts/strip-block.js
