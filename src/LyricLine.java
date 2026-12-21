@@ -637,15 +637,8 @@ public final class LyricLine {
     /**
      * 对应上游 {@code getSubKRC(role, lang)}：返回形如 {@code "译一","译二"} 的逗号串。
      *
-     * <p>已按参考输出修正两处（详见 {@code OPEN-ISSUES.md} 问题 E）：</p>
-     * <ul>
-     *   <li>上游的 {@code TRANSLITERATION} 分支查的是 {@code translation} 表（F5），音译永远为空串；
-     *       这里改为查 {@code transliteration}；</li>
-     *   <li>上游逐字分支用 {@code LyricSyl::operator==} 对原行做对齐，而该 equals 会比较 {@code _text}
-     *       （拼音 vs 原文汉字，永远不等），因此会吐出一堆 {@code ""} 填充；参考输出无空串，
-     *       且已核对 33 行「元素数 == 原行音节数」，故改为按原行音节逐位输出
-     *       （文本音节用自身文本，其余取音译行的非空白音节）。</li>
-     * </ul>
+     * <p>音译按上游 1.9.4 的修正逻辑处理：查音译表，优先使用原音节引用匹配，
+     * 再用相同起止时间兜底；找不到对应内容的位置输出空字符串。</p>
      */
     public String getSubKrc(final SubType role, final String lang) {
         final List<String> text = new ArrayList<>(3);
@@ -664,24 +657,25 @@ public final class LyricLine {
 
         final LyricTrans content = this.transliteration.get(lang);
         if (content instanceof final LyricTrans.SyllableLine syllableLine) {
-            // 参考口径（已核对：33 行的元素数 == 原行音节数）：按**原行音节**逐位输出。
-            //   · 原行的文本音节（如空格）→ 输出它自己的文本
-            //   · 其余音节 → 按顺序取音译行里「非空白」音节的文本
-            final List<LyricSyl> transSyls = new ArrayList<>();
-            for (final LyricSyl s : syllableLine.line().getSyls()) {
-                if (!s.getText().strip().isEmpty()) {
-                    transSyls.add(s);
-                }
-            }
-            int k = 0;
+            // 上游 1.9.4：先按原文引用匹配，旧数据再按相同起止时间兜底。
             for (final LyricSyl origSyl : this.syls) {
-                if (origSyl.isText()) {
-                    text.add("\"" + origSyl.getText() + "\"");
-                } else if (k < transSyls.size()) {
-                    text.add("\"" + transSyls.get(k++).getText() + "\"");
-                } else {
-                    text.add("\"\"");
+                String matched = "";
+                for (final LyricSyl syl : syllableLine.line().getSyls()) {
+                    if (syl.getOrig() == origSyl) {
+                        matched = syl.getText();
+                        break;
+                    }
                 }
+                if (matched.isEmpty()) {
+                    for (final LyricSyl syl : syllableLine.line().getSyls()) {
+                        if (syl.getBegin().equals(origSyl.getBegin())
+                                && syl.getEnd().equals(origSyl.getEnd())) {
+                            matched = syl.getText();
+                            break;
+                        }
+                    }
+                }
+                text.add("\"" + matched + "\"");
             }
         } else if (content instanceof final LyricTrans.LineText lineText) {
             text.add("\"" + lineText.text() + "\"");

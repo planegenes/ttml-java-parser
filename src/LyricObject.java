@@ -453,7 +453,7 @@ public final class LyricObject {
             final long gap = line.getLineBegin().minus(lastEnd).millis();
 
             if (!pending.isEmpty()) {
-                final LyricTime time = gap > 500 ? lastEnd : line.getLineBegin();
+                final LyricTime time = gap > 5000 ? lastEnd : line.getLineBegin();
                 for (final String pendingLine : pending) {
                     text.add("[" + time.toString(true, true, true) + "]" + pendingLine);
                 }
@@ -470,7 +470,11 @@ public final class LyricObject {
         }
 
         if (!this.lines.isEmpty()) {
-            text.add("[" + this.lines.get(this.lines.size() - 1).getLineEnd().toString(true, true, true) + "]");
+            final LyricTime finalEnd = this.lines.get(this.lines.size() - 1).getLineEnd();
+            for (final String pendingLine : pending) {
+                text.add("[" + finalEnd.toString(true, true, true) + "]" + pendingLine);
+            }
+            text.add("[" + finalEnd.toString(true, true, true) + "]");
         }
         return String.join("\n", text);
     }
